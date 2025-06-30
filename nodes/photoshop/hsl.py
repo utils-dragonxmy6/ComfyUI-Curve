@@ -426,6 +426,36 @@ class PhotoshopHSLNode(BaseImageNode):
                     'tooltip': '品红 - 明度调整 (-100 ~ +100)'
                 }),
 
+                # 全局HSL控制参数（前端JavaScript需要）
+                'hue': ('FLOAT', {
+                    'default': 0.0,
+                    'min': -100.0,
+                    'max': 100.0,
+                    'step': 1.0,
+                    'display': 'number',
+                    'tooltip': '全局色相调整 (-100 ~ +100)'
+                }),
+                'saturation': ('FLOAT', {
+                    'default': 0.0,
+                    'min': -100.0,
+                    'max': 100.0,
+                    'step': 1.0,
+                    'display': 'number',
+                    'tooltip': '全局饱和度调整 (-100 ~ +100)'
+                }),
+                'lightness': ('FLOAT', {
+                    'default': 0.0,
+                    'min': -100.0,
+                    'max': 100.0,
+                    'step': 1.0,
+                    'display': 'number',
+                    'tooltip': '全局明度调整 (-100 ~ +100)'
+                }),
+                'colorize': ('BOOLEAN', {
+                    'default': False,
+                    'tooltip': '启用彩色化模式'
+                }),
+
             },
             'optional': {
                 # 遮罩支持
@@ -499,13 +529,14 @@ class PhotoshopHSLNode(BaseImageNode):
                   blue_hue=0.0, blue_saturation=0.0, blue_lightness=0.0,
                   purple_hue=0.0, purple_saturation=0.0, purple_lightness=0.0,
                   magenta_hue=0.0, magenta_saturation=0.0, magenta_lightness=0.0,
+                  hue=0.0, saturation=0.0, lightness=0.0, colorize=False,
                   unique_id=None, **kwargs):
         mask = kwargs.get('mask', None)
         mask_blur = kwargs.get('mask_blur', 0.0)
         invert_mask = kwargs.get('invert_mask', False)
         
         mask_hash = "none" if mask is None else str(hash(mask.data.tobytes()) if hasattr(mask, 'data') else hash(str(mask)))
-        return f"{red_hue}_{red_saturation}_{red_lightness}_{orange_hue}_{orange_saturation}_{orange_lightness}_{yellow_hue}_{yellow_saturation}_{yellow_lightness}_{green_hue}_{green_saturation}_{green_lightness}_{cyan_hue}_{cyan_saturation}_{cyan_lightness}_{blue_hue}_{blue_saturation}_{blue_lightness}_{purple_hue}_{purple_saturation}_{purple_lightness}_{magenta_hue}_{magenta_saturation}_{magenta_lightness}_{mask_hash}_{mask_blur}_{invert_mask}"
+        return f"{red_hue}_{red_saturation}_{red_lightness}_{orange_hue}_{orange_saturation}_{orange_lightness}_{yellow_hue}_{yellow_saturation}_{yellow_lightness}_{green_hue}_{green_saturation}_{green_lightness}_{cyan_hue}_{cyan_saturation}_{cyan_lightness}_{blue_hue}_{blue_saturation}_{blue_lightness}_{purple_hue}_{purple_saturation}_{purple_lightness}_{magenta_hue}_{magenta_saturation}_{magenta_lightness}_{hue}_{saturation}_{lightness}_{colorize}_{mask_hash}_{mask_blur}_{invert_mask}"
     
     def apply_hsl_adjustment(self, image, 
                              red_hue=0.0, red_saturation=0.0, red_lightness=0.0,
@@ -516,9 +547,17 @@ class PhotoshopHSLNode(BaseImageNode):
                              blue_hue=0.0, blue_saturation=0.0, blue_lightness=0.0,
                              purple_hue=0.0, purple_saturation=0.0, purple_lightness=0.0,
                              magenta_hue=0.0, magenta_saturation=0.0, magenta_lightness=0.0,
+                             hue=0.0, saturation=0.0, lightness=0.0, colorize=False,
                              **kwargs):
         """应用PS风格的HSL调整"""
-        # 性能优化：如果所有参数都是默认值，直接返回原图
+        # 获取遮罩信息
+        mask = kwargs.get('mask', None)
+        
+        # 调试：打印接收到的参数
+        print(f"HSL参数调试 - 绿色通道: hue={green_hue}, sat={green_saturation}, light={green_lightness}")
+        print(f"HSL参数调试 - 全局: hue={hue}, sat={saturation}, light={lightness}, colorize={colorize}")
+        
+        # 性能优化：如果所有参数都是默认值且无遮罩，直接返回原图
         if (red_hue == 0 and red_saturation == 0 and red_lightness == 0 and
             orange_hue == 0 and orange_saturation == 0 and orange_lightness == 0 and
             yellow_hue == 0 and yellow_saturation == 0 and yellow_lightness == 0 and
@@ -526,7 +565,10 @@ class PhotoshopHSLNode(BaseImageNode):
             cyan_hue == 0 and cyan_saturation == 0 and cyan_lightness == 0 and
             blue_hue == 0 and blue_saturation == 0 and blue_lightness == 0 and
             purple_hue == 0 and purple_saturation == 0 and purple_lightness == 0 and
-            magenta_hue == 0 and magenta_saturation == 0 and magenta_lightness == 0):
+            magenta_hue == 0 and magenta_saturation == 0 and magenta_lightness == 0 and
+            hue == 0 and saturation == 0 and lightness == 0 and not colorize and
+            mask is None):
+            print("HSL参数调试 - 所有参数为默认值，返回原图")
             return (image,)
         
         try:
@@ -556,6 +598,7 @@ class PhotoshopHSLNode(BaseImageNode):
                     blue_hue, blue_saturation, blue_lightness,
                     purple_hue, purple_saturation, purple_lightness,
                     magenta_hue, magenta_saturation, magenta_lightness,
+                    hue, saturation, lightness, colorize,
                     mask, mask_blur, invert_mask
                 ),)
             else:
@@ -570,6 +613,7 @@ class PhotoshopHSLNode(BaseImageNode):
                     blue_hue, blue_saturation, blue_lightness,
                     purple_hue, purple_saturation, purple_lightness,
                     magenta_hue, magenta_saturation, magenta_lightness,
+                    hue, saturation, lightness, colorize,
                     mask, mask_blur, invert_mask
                 )
                 return (result,)
@@ -588,6 +632,7 @@ class PhotoshopHSLNode(BaseImageNode):
                              blue_hue, blue_saturation, blue_lightness,
                              purple_hue, purple_saturation, purple_lightness,
                              magenta_hue, magenta_saturation, magenta_lightness,
+                             hue, saturation, lightness, colorize,
                              mask, mask_blur, invert_mask):
         """处理单张图像的HSL调整"""
         
@@ -620,31 +665,28 @@ class PhotoshopHSLNode(BaseImageNode):
             cyan_hue != 0 or cyan_saturation != 0 or cyan_lightness != 0 or
             blue_hue != 0 or blue_saturation != 0 or blue_lightness != 0 or
             purple_hue != 0 or purple_saturation != 0 or purple_lightness != 0 or
-            magenta_hue != 0 or magenta_saturation != 0 or magenta_lightness != 0
+            magenta_hue != 0 or magenta_saturation != 0 or magenta_lightness != 0 or
+            hue != 0 or saturation != 0 or lightness != 0 or colorize
         )
         
-        if not needs_processing and mask is None:
-            # 如果没有任何调整且没有遮罩，直接转换回RGB并返回
-            img_bgr = cv2.cvtColor(img_hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
-            if has_alpha:
-                img_rgba = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGBA)
-                img_rgba[:,:,3] = alpha_channel
-                result = torch.from_numpy(img_rgba.astype(np.float32) / 255.0).to(device)
-            else:
-                img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-                result = torch.from_numpy(img_rgb.astype(np.float32) / 255.0).to(device)
-            return result
+        print(f"HSL调试 - 需要处理: {needs_processing}, 有遮罩: {mask is not None}")
         
-        # 定义颜色范围 (H值范围在OpenCV中为0-179，与PS终端HSL通道对齐)
+        if not needs_processing and mask is None:
+            # 如果没有任何调整且没有遮罩，直接返回原图
+            print("HSL调试 - 跳过处理，返回原图")
+            return image
+        
+        # 基于OpenCV HSV真实分布的精确颜色范围定义
+        # OpenCV HSV: 0°=红, 30°=黄, 60°=绿, 90°=青, 120°=蓝, 150°=洋红
         color_ranges = {
-            'red': [(0, 10), (170, 179)],  # 红色 - 跨越0度
-            'orange': [(11, 25)],          # 橙色
-            'yellow': [(26, 40)],          # 黄色
-            'green': [(41, 80)],           # 绿色 - 扩大范围
-            'cyan': [(81, 100)],           # 青色
-            'blue': [(101, 130)],          # 蓝色 - 修正范围
-            'purple': [(131, 150)],        # 紫色
-            'magenta': [(151, 169)]        # 洋红
+            'red': [(0, 10), (170, 179)],     # 红色：0度附近 (已校准)
+            'orange': [(10, 25)],             # 橙色：15度附近 (红-黄之间)
+            'yellow': [(25, 45)],             # 黄色：30度附近 ±15度
+            'green': [(45, 85)],              # 绿色：60度附近 ±25度 **修正**
+            'cyan': [(85, 105)],              # 青色：90度附近 ±15度 **修正**
+            'blue': [(105, 135)],             # 蓝色：120度附近 ±15度 **修正**
+            'purple': [(135, 155)],           # 紫色：135-155度 **修正**
+            'magenta': [(155, 170)]           # 洋红：155-170度 **修正**
         }
         
         # 按照颜色顺序应用各个颜色范围的调整
@@ -665,6 +707,52 @@ class PhotoshopHSLNode(BaseImageNode):
                     img_hsv, color_ranges[color_name], 
                     hue_shift, sat_shift, light_shift
                 )
+        
+        # 应用全局HSL调整
+        if hue != 0 or saturation != 0 or lightness != 0 or colorize:
+            if colorize:
+                # 彩色化模式：将图像转为灰度，然后应用单一色相
+                # 计算灰度值（明度）
+                grayscale = cv2.cvtColor(img_hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+                grayscale = cv2.cvtColor(grayscale, cv2.COLOR_BGR2GRAY)
+                
+                # 创建彩色化的HSV图像
+                h, w = grayscale.shape
+                colorized_hsv = np.zeros((h, w, 3), dtype=np.float32)
+                
+                # 设置色相（将-100到+100映射到0-179）
+                target_hue = ((hue + 100) / 200.0) * 179
+                colorized_hsv[:,:,0] = target_hue
+                
+                # 设置饱和度
+                target_saturation = max(0, min(255, (saturation + 100) / 100.0 * 255 / 2))
+                colorized_hsv[:,:,1] = target_saturation
+                
+                # 使用原始亮度信息
+                colorized_hsv[:,:,2] = grayscale.astype(np.float32)
+                
+                # 应用明度调整
+                if lightness != 0:
+                    colorized_hsv[:,:,2] = self._apply_ps_lightness_adjustment(colorized_hsv[:,:,2], lightness)
+                
+                img_hsv = colorized_hsv
+            else:
+                # 常规全局HSL调整
+                if hue != 0:
+                    # 对所有像素应用色相调整
+                    hue_adjustment = hue * 0.6  # 匹配前端映射
+                    current_hue_360 = img_hsv[:,:,0] * 2
+                    adjusted_hue_360 = (current_hue_360 + hue_adjustment) % 360
+                    img_hsv[:,:,0] = adjusted_hue_360 / 2
+                
+                if saturation != 0:
+                    # 对所有像素应用饱和度调整
+                    sat_factor = self._calculate_ps_saturation_factor(saturation)
+                    img_hsv[:,:,1] = np.clip(img_hsv[:,:,1] * sat_factor, 0, 255)
+                
+                if lightness != 0:
+                    # 对所有像素应用明度调整
+                    img_hsv[:,:,2] = self._apply_ps_lightness_adjustment(img_hsv[:,:,2], lightness)
         
         # 将HSV值限制在有效范围内
         img_hsv[:,:,0] = np.clip(img_hsv[:,:,0], 0, 179)  # H: 0-179
@@ -704,6 +792,13 @@ class PhotoshopHSLNode(BaseImageNode):
         # 创建遮罩
         mask = np.zeros((h, w), dtype=np.float32)
         
+        # 获取饱和度通道，用于过滤低饱和度像素
+        saturation_channel = img_hsv[:,:,1]
+        
+        # 定义饱和度阈值 - 匹配Photoshop行为
+        # 低于此阈值的像素被认为是"灰色"，不应该受色相调整影响
+        SATURATION_THRESHOLD = 15  # 可以根据需要调整，PS大约在10-20之间
+        
         # 对每个范围创建遮罩
         for r in ranges:
             lower, upper = r
@@ -717,6 +812,11 @@ class PhotoshopHSLNode(BaseImageNode):
             else:
                 range_mask = np.logical_and(hue_channel >= lower, hue_channel <= upper).astype(np.float32)
             
+            # 重要修复：只对饱和度足够高的像素应用遮罩
+            # 这样可以避免对灰色像素进行不必要的色相调整
+            saturation_mask = (saturation_channel >= SATURATION_THRESHOLD).astype(np.float32)
+            range_mask = range_mask * saturation_mask
+            
             # 添加到总遮罩
             mask = np.maximum(mask, range_mask)
         
@@ -728,9 +828,30 @@ class PhotoshopHSLNode(BaseImageNode):
             mask_indices = mask > 0
             
             if hue_shift != 0:
-                # 色相调整
-                hue_adjustment = hue_shift * 1.8  # 将-100~100映射到-180~180度
-                result[mask_indices, 0] = (result[mask_indices, 0] + hue_adjustment) % 180
+                # 基于Photoshop行为的色相映射
+                def get_precise_hue_mapping(input_degrees):
+                    """将-100到+100的输入映射到实际的色相变化
+                    Photoshop中，-100到+100通常对应约-60到+60度的色相变化"""
+                    # 直接线性映射：-100到+100 映射到 -60到+60
+                    # 这样用户输入-100时会得到-60度的旋转，更符合预期
+                    return input_degrees * 0.6
+                
+                hue_adjustment = get_precise_hue_mapping(hue_shift)
+                
+                current_hue = result[mask_indices, 0]
+                new_hue = current_hue + hue_adjustment
+                
+                # 正确处理色相环绕（确保结果在0-179范围内）
+                # 先转换当前色相到360度范围，进行调整，再转回OpenCV范围
+                current_hue_360 = current_hue * 2  # 转换到360度范围
+                adjusted_hue_360 = current_hue_360 + hue_adjustment  # 应用调整
+                
+                # 环绕处理：确保在0-360范围内（使用模运算）
+                adjusted_hue_360 = adjusted_hue_360 % 360
+                
+                new_hue = adjusted_hue_360 / 2  # 转回OpenCV范围(0-179)
+                
+                result[mask_indices, 0] = new_hue
             
             if sat_shift != 0:
                 # 饱和度调整
